@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wave Merge</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+            overflow: hidden;
+        }
+
+        .game-container {
+            text-align: center;
+            padding: 20px;
+            position: relative;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+        }
+
+        .score-item {
+            background: rgba(255,255,255,0.2);
+            padding: 10px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s;
+        }
+
+        .score-item.pulse {
+            animation: scorePulse 0.5s ease;
+        }
+
+        @keyframes scorePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .grid-container {
+            background: rgba(26, 26, 46, 0.9);
+            border-radius: 10px;
+            padding: 10px;
+            display: inline-block;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(6, 70px);
+            grid-template-rows: repeat(6, 70px);
+            gap: 8px;
+            position: relative;
+        }
+
+        .tile-container {
+            position: relative;
+        }
+
+        .tile-background {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+        }
+
+        .tile {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 10;
+        }
+
+        .tile[data-value="2"] { 
+            background: linear-gradient(135deg, #3498db, #5dade2);
+            box-shadow: 0 4px 10px rgba(52, 152, 219, 0.3);
+        }
+        .tile[data-value="4"] { 
+            background: linear-gradient(135deg, #2980b9, #3498db);
+            box-shadow: 0 4px 10px rgba(41, 128, 185, 0.3);
+        }
+        .tile[data-value="8"] { 
+            background: linear-gradient(135deg, #9b59b6, #b47bcd);
+            box-shadow: 0 4px 10px rgba(155, 89, 182, 0.3);
+        }
+        .tile[data-value="16"] { 
+            background: linear-gradient(135deg, #8e44ad, #9b59b6);
+            box-shadow: 0 4px 10px rgba(142, 68, 173, 0.3);
+        }
+        .tile[data-value="32"] { 
+            background: linear-gradient(135deg, #e74c3c, #ec7063);
+            box-shadow: 0 4px 10px rgba(231, 76, 60, 0.3);
+        }
+        .tile[data-value="64"] { 
+            background: linear-gradient(135deg, #c0392b, #e74c3c);
+            box-shadow: 0 4px 10px rgba(192, 57, 43, 0.3);
+        }
+        .tile[data-value="128"] { 
+            background: linear-gradient(135deg, #f39c12, #f5b041);
+            box-shadow: 0 4px 15px rgba(243, 156, 18, 0.4);
+            font-size: 1.3em;
+        }
+        .tile[data-value="256"] { 
+            background: linear-gradient(135deg, #d68910, #f39c12);
+            box-shadow: 0 4px 15px rgba(214, 137, 16, 0.4);
+            font-size: 1.3em;
+        }
+        .tile[data-value="512"] { 
+            background: linear-gradient(135deg, #27ae60, #52be80);
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.4);
+            font-size: 1.3em;
+        }
+        .tile[data-value="1024"] { 
+            background: linear-gradient(45deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 0 30px rgba(245, 87, 108, 0.6);
+            font-size: 1.1em;
+            animation: glow 2s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% { 
+                box-shadow: 0 0 20px rgba(255,255,255,0.5);
+                transform: scale(1);
+            }
+            50% { 
+                box-shadow: 0 0 40px rgba(255,255,255,0.8);
+                transform: scale(1.02);
+            }
+        }
+
+        .tile.new {
+            animation: appear 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 20;
+        }
+
+        @keyframes appear {
+            from {
+                transform: scale(0) rotate(180deg);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1) rotate(0);
+                opacity: 1;
+            }
+        }
+
+        .tile.merge {
+            animation: mergePop 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 30;
+        }
+
+        @keyframes mergePop {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.3) rotate(5deg); }
+            100% { transform: scale(1) rotate(0); }
+        }
+
+        .particle {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        @keyframes particleFloat {
+            to {
+                transform: translate(var(--tx), var(--ty)) scale(0);
+                opacity: 0;
+            }
+        }
+
+        .wave-effect {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.6);
+            pointer-events: none;
+            animation: waveExpand 0.8s ease-out;
+            z-index: 5;
+        }
+
+        @keyframes waveExpand {
+            from {
+                width: 70px;
+                height: 70px;
+                opacity: 0.8;
+            }
+            to {
+                width: 150px;
+                height: 150px;
+                opacity: 0;
+                transform: translate(-40px, -40px);
+            }
+        }
+
+        .controls {
+            margin-top: 20px;
+            color: rgba(255,255,255,0.8);
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+
+        .game-over.show {
+            display: flex;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .game-over-content {
+            background: white;
+            color: #333;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            animation: slideUp 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .restart-btn {
+            margin-top: 20px;
+            padding: 10px 30px;
+            font-size: 1.1em;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .restart-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .combo-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3em;
+            font-weight: bold;
+            color: #ffff00;
+            text-shadow: 
+                0 0 20px rgba(255, 255, 0, 0.8),
+                0 0 40px rgba(255, 255, 0, 0.6),
+                2px 2px 4px rgba(0,0,0,0.5);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 200;
+        }
+
+        .combo-indicator.show {
+            animation: comboPopup 1s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes comboPopup {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.5) rotate(-180deg);
+            }
+            50% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.3) rotate(10deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(1) rotate(0);
+            }
+        }
+
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+            20%, 40%, 60%, 80% { transform: translateX(2px); }
+        }
+
+        /* 배경 애니메이션 효과 */
+        .background-waves {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: -1;
+        }
+
+        .wave {
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(ellipse at center, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: drift 20s infinite;
+        }
+
+        .wave:nth-child(2) {
+            animation-delay: -5s;
+            animation-duration: 25s;
+        }
+
+        .wave:nth-child(3) {
+            animation-delay: -10s;
+            animation-duration: 30s;
+        }
+
+        @keyframes drift {
+            from {
+                transform: translate(-50%, -50%) rotate(0deg);
+            }
+            to {
+                transform: translate(-50%, -50%) rotate(360deg);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="background-waves">
+        <div class="wave"></div>
+        <div class="wave"></div>
+        <div class="wave"></div>
+    </div>
+
+    <div class="game-container">
+        <h1>🌊 Wave Merge</h1>
+        <div class="score-board">
+            <div class="score-item" id="scoreBoard">점수: <span id="score">0</span></div>
+            <div class="score-item">최고: <span id="best">0</span></div>
+        </div>
+        <div class="grid-container" id="gridContainer">
+            <div class="grid" id="grid"></div>
+        </div>
+        <div class="controls">
+            <p>↑↓←→ 또는 스와이프로 조작</p>
+            <p>같은 주파수의 파동을 합쳐 1024Hz를 만드세요!</p>
+        </div>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <div class="game-over-content">
+            <h2>게임 오버!</h2>
+            <p>최종 점수: <span id="finalScore">0</span></p>
+            <button class="restart-btn" onclick="initGame()">다시 시작</button>
+        </div>
+    </div>
+
+    <div class="combo-indicator" id="comboIndicator"></div>
+
+    <script>
+        const GRID_SIZE = 6;
+        let grid = [];
+        let score = 0;
+        let best = localStorage.getItem('waveMergeBest') || 0;
+        let canMove = true;
+        let tiles = [];
+
+        document.getElementById('best').textContent = best;
+
+        function initGame() {
+            grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(0));
+            score = 0;
+            tiles = [];
+            document.getElementById('score').textContent = score;
+            document.getElementById('gameOver').classList.remove('show');
+            
+            // 그리드 초기화
+            const gridElement = document.getElementById('grid');
+            gridElement.innerHTML = '';
+            
+            // 배경 타일 생성
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    const bg = document.createElement('div');
+                    bg.className = 'tile-background';
+                    bg.style.left = `${j * 78}px`;
+                    bg.style.top = `${i * 78}px`;
+                    gridElement.appendChild(bg);
+                }
+            }
+            
+            addNewTile();
+            addNewTile();
+            updateDisplay();
+        }
+
+        function addNewTile() {
+            const emptyCells = [];
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (grid[i][j] === 0) {
+                        emptyCells.push({x: i, y: j});
+                    }
+                }
+            }
+            
+            if (emptyCells.length > 0) {
+                const randomCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                grid[randomCell.x][randomCell.y] = Math.random() < 0.9 ? 2 : 4;
+                return randomCell;
+            }
+            return null;
+        }
+
+        function createTileElement(value, x, y, isNew = false) {
+            const tile = document.createElement('div');
+            tile.className = 'tile' + (isNew ? ' new' : '');
+            tile.textContent = value;
+            tile.dataset.value = value;
+            tile.style.left = `${y * 78}px`;
+            tile.style.top = `${x * 78}px`;
+            tile.dataset.pos = `${x}-${y}`;
+            return tile;
+        }
+
+        function updateDisplay() {
+            const gridElement = document.getElementById('grid');
+            
+            // 기존 타일 제거 (배경 타일 제외)
+            const oldTiles = gridElement.querySelectorAll('.tile');
+            oldTiles.forEach(tile => tile.remove());
+            
+            // 새 타일 생성
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (grid[i][j] > 0) {
+                        const tile = createTileElement(grid[i][j], i, j);
+                        gridElement.appendChild(tile);
+                    }
+                }
+            }
+        }
+
+        function animateMove(fromX, fromY, toX, toY, value, isMerge = false) {
+            const gridElement = document.getElementById('grid');
+            const tile = document.createElement('div');
+            tile.className = 'tile';
+            tile.textContent = value;
+            tile.dataset.value = value;
+            tile.style.left = `${fromY * 78}px`;
+            tile.style.top = `${fromX * 78}px`;
+            gridElement.appendChild(tile);
+            
+            // 강제 리플로우
+            tile.offsetHeight;
+            
+            tile.style.left = `${toY * 78}px`;
+            tile.style.top = `${toX * 78}px`;
+            
+            if (isMerge) {
+                setTimeout(() => {
+                    tile.classList.add('merge');
+                    createWaveEffect(toX, toY);
+                    createParticles(toX, toY);
+                }, 150);
+            }
+            
+            return tile;
+        }
+
+        function createWaveEffect(x, y) {
+            const gridElement = document.getElementById('grid');
+            const wave = document.createElement('div');
+            wave.className = 'wave-effect';
+            wave.style.left = `${y * 78}px`;
+            wave.style.top = `${x * 78}px`;
+            gridElement.appendChild(wave);
+            
+            setTimeout(() => wave.remove(), 800);
+        }
+
+        function createParticles(x, y) {
+            const gridElement = document.getElementById('grid');
+            const colors = ['#3498db', '#9b59b6', '#e74c3c', '#f39c12', '#27ae60'];
+            
+            for (let i = 0; i < 8; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                
+                const angle = (Math.PI * 2 * i) / 8;
+                const distance = 50 + Math.random() * 30;
+                const tx = Math.cos(angle) * distance;
+                const ty = Math.sin(angle) * distance;
+                
+                particle.style.left = `${y * 78 + 35}px`;
+                particle.style.top = `${x * 78 + 35}px`;
+                particle.style.background = `radial-gradient(circle, ${colors[Math.floor(Math.random() * colors.length)]} 0%, transparent 70%)`;
+                particle.style.setProperty('--tx', `${tx}px`);
+                particle.style.setProperty('--ty', `${ty}px`);
+                particle.style.animation = `particleFloat ${0.6 + Math.random() * 0.3}s ease-out`;
+                
+                gridElement.appendChild(particle);
+                setTimeout(() => particle.remove(), 1000);
+            }
+        }
+
+        function move(direction) {
+            if (!canMove) return;
+            canMove = false;
+            
+            let moved = false;
+            let mergeCount = 0;
+            let turnScore = 0;
+            const newGrid = grid.map(row => [...row]);
+            const animations = [];
+
+            if (direction === 'left' || direction === 'right') {
+                for (let i = 0; i < GRID_SIZE; i++) {
+                    let row = newGrid[i].filter(val => val !== 0);
+                    
+                    if (direction === 'right') row.reverse();
+                    
+                    for (let j = 0; j < row.length - 1; j++) {
+                        if (row[j] === row[j + 1]) {
+                            row[j] *= 2;
+                            row[j + 1] = 0;
+                            turnScore += row[j];
+                            mergeCount++;
+                        }
+                    }
+                    
+                    row = row.filter(val => val !== 0);
+                    while (row.length < GRID_SIZE) row.push(0);
+                    
+                    if (direction === 'right') row.reverse();
+                    newGrid[i] = row;
+                }
+            } else {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    let column = [];
+                    for (let i = 0; i < GRID_SIZE; i++) {
+                        column.push(newGrid[i][j]);
+                    }
+                    
+                    column = column.filter(val => val !== 0);
+                    
+                    if (direction === 'down') column.reverse();
+                    
+                    for (let i = 0; i < column.length - 1; i++) {
+                        if (column[i] === column[i + 1]) {
+                            column[i] *= 2;
+                            column[i + 1] = 0;
+                            turnScore += column[i];
+                            mergeCount++;
+                        }
+                    }
+                    
+                    column = column.filter(val => val !== 0);
+                    while (column.length < GRID_SIZE) column.push(0);
+                    
+                    if (direction === 'down') column.reverse();
+                    
+                    for (let i = 0; i < GRID_SIZE; i++) {
+                        newGrid[i][j] = column[i];
+                    }
+                }
+            }
+
+            // 그리드 변화 확인
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (grid[i][j] !== newGrid[i][j]) {
+                        moved = true;
+                        break;
+                    }
+                }
+            }
+
+            if (moved) {
+                grid = newGrid;
+                
+                // 콤보 보너스 적용
+                if (mergeCount >= 2) {
+                    showCombo(mergeCount);
+                    turnScore = Math.floor(turnScore * (1 + (mergeCount - 1) * 0.5));
+                    document.getElementById('gridContainer').classList.add('shake');
+                    setTimeout(() => {
+                        document.getElementById('gridContainer').classList.remove('shake');
+                    }, 500);
+                }
+                
+                score += turnScore;
+                
+                if (turnScore > 0) {
+                    document.getElementById('scoreBoard').classList.add('pulse');
+                    setTimeout(() => {
+                        document.getElementById('scoreBoard').classList.remove('pulse');
+                    }, 500);
+                }
+                
+                const newTilePos = addNewTile();
+                updateDisplay();
+                
+                // 새 타일 애니메이션
+                if (newTilePos) {
+                    const tiles = document.querySelectorAll('.tile');
+                    tiles.forEach(tile => {
+                        if (tile.dataset.pos === `${newTilePos.x}-${newTilePos.y}`) {
+                            tile.classList.add('new');
+                        }
+                    });
+                }
+                
+                document.getElementById('score').textContent = score;
+                
+                if (score > best) {
+                    best = score;
+                    localStorage.setItem('waveMergeBest', best);
+                    document.getElementById('best').textContent = best;
+                }
+                
+                if (checkWin()) {
+                    setTimeout(() => alert('축하합니다! 1024를 만들었습니다!'), 100);
+                } else if (checkGameOver()) {
+                    setTimeout(() => {
+                        document.getElementById('finalScore').textContent = score;
+                        document.getElementById('gameOver').classList.add('show');
+                    }, 300);
+                }
+            }
+            
+            setTimeout(() => { canMove = true; }, 200);
+        }
+
+        function showCombo(count) {
+            const indicator = document.getElementById('comboIndicator');
+            indicator.textContent = `${count} COMBO!`;
+            indicator.classList.remove('show');
+            void indicator.offsetWidth;
+            indicator.classList.add('show');
+        }
+
+        function checkWin() {
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (grid[i][j] === 1024) return true;
+                }
+            }
+            return false;
+        }
+
+        function checkGameOver() {
+            // 빈 칸이 있으면 게임 계속
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (grid[i][j] === 0) return false;
+                }
+            }
+            
+            // 합칠 수 있는 타일이 있으면 게임 계속
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    const current = grid[i][j];
+                    if (i < GRID_SIZE - 1 && grid[i + 1][j] === current) return false;
+                    if (j < GRID_SIZE - 1 && grid[i][j + 1] === current) return false;
+                }
+            }
+            
+            return true;
+        }
+
+        // 키보드 입력
+        document.addEventListener('keydown', (e) => {
+            if (!canMove) return;
+            e.preventDefault();
+            if (e.key === 'ArrowUp' || e.key === 'w') move('up');
+            else if (e.key === 'ArrowDown' || e.key === 's') move('down');
+            else if (e.key === 'ArrowLeft' || e.key === 'a') move('left');
+            else if (e.key === 'ArrowRight' || e.key === 'd') move('right');
+        });
+
+        // 터치 입력
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        });
+
+        document.addEventListener('touchend', (e) => {
+            if (!touchStartX || !touchStartY || !canMove) return;
+            
+            const touchEndX = e.changedTouches[0].clientX;
+            const touchEndY = e.changedTouches[0].clientY;
+            
+            const diffX = touchStartX - touchEndX;
+            const diffY = touchStartY - touchEndY;
+            
+            if (Math.abs(diffX) > Math.abs(diffY)) {
+                if (Math.abs(diffX) > 30) {
+                    if (diffX > 0) move('left');
+                    else move('right');
+                }
+            } else {
+                if (Math.abs(diffY) > 30) {
+                    if (diffY > 0) move('up');
+                    else move('down');
+                }
+            }
+            
+            touchStartX = 0;
+            touchStartY = 0;
+        });
+
+        // 터치 이벤트에서 기본 동작 방지
+        document.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+        }, { passive: false });
+
+        initGame();
+    </script>
+</body>
+</html>
